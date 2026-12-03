@@ -44,9 +44,42 @@ let test_usage_after_finish_reason () =
       ]
   in
   match List.rev (collect_stream (Ai_provider_openrouter.Convert_stream.transform events ~warnings:[])) with
-  | Finish { usage; _ } :: Text { text = "OK" } :: _ ->
-    (check (pair int int)) "usage" (10, 2) (usage.input_tokens, usage.output_tokens)
-  | _ -> fail "expected Text \"OK\" then Finish, with no empty Text"
+  | Finish { usage; provider_metadata = Some metadata; _ } :: Text { text = "OK" } :: _ ->
+    (check (pair int int)) "usage" (10, 2) (usage.input_tokens, usage.output_tokens);
+    (check bool) "usage metadata without a serving provider" true
+      (Option.is_some
+         (Ai_provider.Provider_options.find Ai_provider_openrouter.Convert_usage.Openrouter_usage metadata))
+  | _ -> fail "expected Text \"OK\" then Finish with usage metadata, with no empty Text"
+
+(* The Finish part carries the cost of the last usage chunk, as the
+   non-streaming response does. The usage is the one OpenRouter sent for a
+   streamed request without BYOK. *)
+let test_usage_cost_metadata () =
+  let events =
+    Lwt_stream.of_list
+      [
+        make_sse_event
+          {|{"id":"gen-1","model":"openai/gpt-4o-mini","provider":"OpenAI","choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":null}]}|};
+        make_sse_event
+          {|{"id":"gen-1","provider":"OpenAI","choices":[{"index":0,"delta":{"content":""},"finish_reason":"stop"}]}|};
+        make_sse_event
+          {|{"id":"gen-1","provider":"OpenAI","choices":[],"usage":{"prompt_tokens":8,"completion_tokens":6,"total_tokens":14,"cost":0.0000038,"is_byok":false,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0},"cost_details":{"upstream_inference_cost":0.0000038,"upstream_inference_prompt_cost":8E-7,"upstream_inference_completions_cost":0.000003},"completion_tokens_details":{"reasoning_tokens":0}}}|};
+        make_sse_event "[DONE]";
+      ]
+  in
+  match List.rev (collect_stream (Ai_provider_openrouter.Convert_stream.transform events ~warnings:[])) with
+  | Finish { usage; provider_metadata = Some metadata; _ } :: _ ->
+    (check (pair int int)) "usage" (8, 6) (usage.input_tokens, usage.output_tokens);
+    (check (option string))
+      "serving provider" (Some "OpenAI")
+      (Ai_provider.Provider_options.find Ai_provider_openrouter.Convert_response.Openrouter_provider metadata);
+    (match Ai_provider.Provider_options.find Ai_provider_openrouter.Convert_usage.Openrouter_usage metadata with
+    | Some usage_metadata ->
+      (check (option (float 0.))) "cost" (Some 0.0000038) usage_metadata.cost;
+      (check (option (float 0.))) "upstream_inference_cost" (Some 0.0000038) usage_metadata.upstream_inference_cost;
+      (check (option bool)) "is_byok" (Some false) usage_metadata.is_byok
+    | None -> fail "expected openrouter usage metadata")
+  | _ -> fail "expected the parts to end with a Finish part that carries metadata"
 
 let test_response_info_skips_fallback_debug_chunks () =
   let events =
@@ -399,6 +432,7 @@ let () =
         [
           test_case "basic_text" `Quick test_basic_text_stream;
           test_case "usage_after_finish_reason" `Quick test_usage_after_finish_reason;
+          test_case "usage_cost_metadata" `Quick test_usage_cost_metadata;
           test_case "response_info" `Quick test_response_info_skips_fallback_debug_chunks;
           test_case "peek_failure_reported" `Quick test_peek_failure_reported;
           test_case "reasoning" `Quick test_reasoning_stream;

@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Breaking changes
+
+- `Ai_provider_openrouter.Convert_usage.openrouter_usage` and
+  `openrouter_usage_metadata` have a new `is_byok : bool option` field. Code
+  that builds these records needs the new field.
+
+### Fixes
+
+- Streamed OpenRouter calls report their cost. The `Finish` part of
+  `Convert_stream.transform` now carries the `Convert_usage.Openrouter_usage`
+  metadata of the last usage chunk, as the non-streaming response does, so
+  `cost`, `upstream_inference_cost` and the cache and reasoning token counts
+  reach each step's `provider_metadata` in `Stream_text.stream_text`. Before,
+  the `Finish` part carried only the serving provider.
+
+### Features
+
+- `Convert_usage` reads OpenRouter's `is_byok` usage field into
+  `openrouter_usage_metadata.is_byok`. With BYOK, `cost` is only OpenRouter's
+  fee and `upstream_inference_cost` is the provider's charge. Without BYOK,
+  `cost` is the total charge. The field is `None` when the response does not
+  send it.
+
 ## 0.9 — 2026-11-04
 
 ### Breaking changes

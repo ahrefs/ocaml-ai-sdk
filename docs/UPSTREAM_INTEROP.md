@@ -158,18 +158,26 @@ hoisting them to the assistant message root. Tracked in
 
 ### Usage telemetry
 
-OpenRouter responses surface cache metrics under
-`usage.prompt_tokens_details`:
+OpenRouter responses surface cache and cost metrics under `usage`:
 
 - `prompt_tokens_details.cached_tokens` →
   `Openrouter_usage_metadata.cache_read_tokens`
 - `prompt_tokens_details.cache_write_tokens` →
   `Openrouter_usage_metadata.cache_write_tokens`
+- `cost` → `Openrouter_usage_metadata.cost`
+- `cost_details.upstream_inference_cost` →
+  `Openrouter_usage_metadata.upstream_inference_cost`
+- `is_byok` → `Openrouter_usage_metadata.is_byok`. With BYOK, `cost` is
+  only OpenRouter's fee and `upstream_inference_cost` is the provider's
+  charge. Without BYOK, `cost` is the total charge.
 
 Stored in the `Convert_usage.Openrouter_usage` provider-metadata key.
-Returned by both `Generate_text.generate_text` (on each step's
-`provider_metadata`) and `Stream_text.stream_text` (on the
-`provider_metadata` promise).
+Returned by both `Generate_text.generate_text` and
+`Stream_text.stream_text` on each step's `provider_metadata`, and by
+`Stream_text.stream_text` on the `provider_metadata` promise. The promise
+holds the metadata of the last step only, so the cost of a call with tool
+steps is the sum over its steps. A stream reads the metrics from its last
+usage chunk.
 
 ### Upstream mirroring
 

@@ -11,8 +11,8 @@ let tokens input_tokens output_tokens : Ai_provider.Usage.t =
 
 let stream_start = Ai_provider.Stream_part.Stream_start { warnings = [] }
 
-let finish_part ?(finish_reason = Ai_provider.Finish_reason.Stop) usage =
-  Ai_provider.Stream_part.Finish { finish_reason; usage; provider_metadata = None }
+let finish_part ?(finish_reason = Ai_provider.Finish_reason.Stop) ?provider_metadata usage =
+  Ai_provider.Stream_part.Finish { finish_reason; usage; provider_metadata }
 
 (* The parts that stream one whole tool call. *)
 let tool_call_parts ?(tool_name = "search") ?(args = {|{"query":"test"}|}) tool_call_id =
@@ -788,6 +788,40 @@ let test_stream_surfaces_provider_metadata () =
   match pm with
   | Some _ -> ()
   | None -> fail "expected provider_metadata to be Some after a Finish chunk carrying metadata"
+
+type _ Ai_provider.Provider_options.key += Step_cost : float Ai_provider.Provider_options.key
+
+(* Each step of the outcome keeps the typed metadata of its own Finish part,
+   as providers report per-call costs there. *)
+let test_steps_keep_provider_metadata () =
+  let finish ?finish_reason cost =
+    finish_part ?finish_reason
+      ~provider_metadata:(Ai_provider.Provider_options.set Step_cost cost Ai_provider.Provider_options.empty)
+      (tokens 10 5)
+  in
+  let model, (_ : Mock.t) =
+    Mock.create
+      ~stream:
+        (Sequence
+           [
+             (stream_start :: tool_call_parts "tc_1") @ [ finish ~finish_reason:Tool_calls 0.25 ];
+             [ stream_start; Text { text = "Found it!" }; finish 0.5 ];
+           ])
+      ()
+  in
+  let result =
+    Ai_core.Stream_text.stream_text ~model ~prompt:"Search" ~tools:[ "search", search_tool ] ~max_steps:3 ()
+  in
+  let (_ : Ai_core.Text_stream_part.t list) = Lwt_main.run (Lwt_stream.to_list result.full_stream) in
+  match Lwt_main.run result.outcome with
+  | Finished { steps; _ } ->
+    (check (list (option (float 0.))))
+      "step costs" [ Some 0.25; Some 0.5 ]
+      (List.map
+         (fun (step : Ai_core.Generate_text_result.step) ->
+           Option.bind step.provider_metadata (Ai_provider.Provider_options.find Step_cost))
+         steps)
+  | Aborted _ | Failed _ -> fail "expected Finished"
 
 (* Abort *)
 
@@ -1735,6 +1769,7 @@ let () =
           test_case "full_events" `Quick test_full_stream_events;
           test_case "finish_reason" `Quick test_finish_reason;
           test_case "provider_metadata_surfaced" `Quick test_stream_surfaces_provider_metadata;
+          test_case "steps_keep_provider_metadata" `Quick test_steps_keep_provider_metadata;
         ] );
       ( "tools",
         [

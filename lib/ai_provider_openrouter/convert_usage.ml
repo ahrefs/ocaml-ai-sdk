@@ -18,6 +18,7 @@ type openrouter_usage = {
   completion_tokens_details : completion_tokens_details option; [@json.default None]
   cost : float option; [@json.default None]
   cost_details : cost_details option; [@json.default None]
+  is_byok : bool option; [@json.default None]
 }
 [@@deriving of_json]
 
@@ -27,6 +28,7 @@ type openrouter_usage_metadata = {
   reasoning_tokens : int;
   cost : float option;
   upstream_inference_cost : float option;
+  is_byok : bool option;
 }
 
 type _ Ai_provider.Provider_options.key += Openrouter_usage : openrouter_usage_metadata Ai_provider.Provider_options.key
@@ -49,4 +51,5 @@ let to_metadata (u : openrouter_usage) =
     reasoning_tokens = nested_int u.completion_tokens_details (fun d -> d.reasoning_tokens);
     cost = u.cost;
     upstream_inference_cost = Stdlib.Option.bind u.cost_details (fun d -> d.upstream_inference_cost);
+    is_byok = u.is_byok;
   }

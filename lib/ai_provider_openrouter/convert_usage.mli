@@ -17,6 +17,7 @@ type openrouter_usage = {
   completion_tokens_details : completion_tokens_details option;
   cost : float option;
   cost_details : cost_details option;
+  is_byok : bool option;
 }
 
 val openrouter_usage_of_json : Jsonkit.t -> openrouter_usage
@@ -28,6 +29,12 @@ type openrouter_usage_metadata = {
   reasoning_tokens : int;
   cost : float option;
   upstream_inference_cost : float option;
+  is_byok : bool option;
+    (** [Some true] when the request used the caller's own provider key
+        (BYOK): [cost] is then only OpenRouter's fee, and
+        [upstream_inference_cost] is what the provider charged. [Some false]
+        when it did not: [cost] is then the total charge. [None] when the
+        response does not say. *)
 }
 
 type _ Ai_provider.Provider_options.key += Openrouter_usage : openrouter_usage_metadata Ai_provider.Provider_options.key
