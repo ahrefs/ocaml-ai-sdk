@@ -15,6 +15,12 @@ type _ Ai_provider.Provider_options.key +=
   | Openrouter_provider : string Ai_provider.Provider_options.key
   | Openrouter_reasoning_details : reasoning_detail_json list Ai_provider.Provider_options.key
 
+(** The {!Convert_usage.Openrouter_usage} metadata of [usage] and the
+    {!Openrouter_provider} that served the call, each when known. The response
+    and the stream conversions both use it. *)
+val usage_and_provider_metadata :
+  usage:Convert_usage.openrouter_usage option -> provider:string option -> Ai_provider.Provider_options.t
+
 (** Convert a single reasoning detail to an SDK content part. *)
 val convert_reasoning_detail : reasoning_detail_json -> Ai_provider.Content.t option
 

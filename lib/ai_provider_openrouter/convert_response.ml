@@ -68,6 +68,18 @@ type _ Ai_provider.Provider_options.key +=
   | Openrouter_provider : string Ai_provider.Provider_options.key
   | Openrouter_reasoning_details : reasoning_detail_json list Ai_provider.Provider_options.key
 
+let usage_and_provider_metadata ~usage ~provider =
+  let metadata =
+    match usage with
+    | Some u ->
+      Ai_provider.Provider_options.set Convert_usage.Openrouter_usage (Convert_usage.to_metadata u)
+        Ai_provider.Provider_options.empty
+    | None -> Ai_provider.Provider_options.empty
+  in
+  match provider with
+  | Some p -> Ai_provider.Provider_options.set Openrouter_provider p metadata
+  | None -> metadata
+
 let map_finish_reason = function
   | Some "stop" -> Ai_provider.Finish_reason.Stop
   | Some "length" -> Ai_provider.Finish_reason.Length
@@ -215,21 +227,12 @@ let parse_response json =
     | None -> Ai_provider.Finish_reason.Unknown
   in
   let finish_reason = override_finish_reason ~has_tool_calls ~has_encrypted finish_reason in
-  let usage, provider_metadata =
+  let usage =
     match resp.usage with
-    | Some u ->
-      let metadata = Convert_usage.to_metadata u in
-      let provider_metadata =
-        Ai_provider.Provider_options.set Convert_usage.Openrouter_usage metadata Ai_provider.Provider_options.empty
-      in
-      Convert_usage.to_usage u, provider_metadata
-    | None -> default_usage, Ai_provider.Provider_options.empty
+    | Some u -> Convert_usage.to_usage u
+    | None -> default_usage
   in
-  let provider_metadata =
-    match resp.provider with
-    | Some p -> Ai_provider.Provider_options.set Openrouter_provider p provider_metadata
-    | None -> provider_metadata
-  in
+  let provider_metadata = usage_and_provider_metadata ~usage:resp.usage ~provider:resp.provider in
   (* Preserve raw reasoning_details for multi-turn roundtripping (encrypted reasoning) *)
   let provider_metadata =
     match choice with

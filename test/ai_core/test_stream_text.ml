@@ -11,8 +11,8 @@ let tokens input_tokens output_tokens : Ai_provider.Usage.t =
 
 let stream_start = Ai_provider.Stream_part.Stream_start { warnings = [] }
 
-let finish_part ?(finish_reason = Ai_provider.Finish_reason.Stop) usage =
-  Ai_provider.Stream_part.Finish { finish_reason; usage; provider_metadata = None }
+let finish_part ?(finish_reason = Ai_provider.Finish_reason.Stop) ?provider_metadata usage =
+  Ai_provider.Stream_part.Finish { finish_reason; usage; provider_metadata }
 
 (* The parts that stream one whole tool call. *)
 let tool_call_parts ?(tool_name = "search") ?(args = {|{"query":"test"}|}) tool_call_id =
@@ -795,12 +795,9 @@ type _ Ai_provider.Provider_options.key += Step_cost : float Ai_provider.Provide
    as providers report per-call costs there. *)
 let test_steps_keep_provider_metadata () =
   let finish ?finish_reason cost =
-    Ai_provider.Stream_part.Finish
-      {
-        finish_reason = Option.value finish_reason ~default:Ai_provider.Finish_reason.Stop;
-        usage = tokens 10 5;
-        provider_metadata = Some (Ai_provider.Provider_options.set Step_cost cost Ai_provider.Provider_options.empty);
-      }
+    finish_part ?finish_reason
+      ~provider_metadata:(Ai_provider.Provider_options.set Step_cost cost Ai_provider.Provider_options.empty)
+      (tokens 10 5)
   in
   let model, (_ : Mock.t) =
     Mock.create
