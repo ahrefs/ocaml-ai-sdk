@@ -12,7 +12,9 @@ val peek_response_info :
   Sse.event Lwt_stream.t -> (Ai_provider.Generate_result.response_info option * Sse.event Lwt_stream.t) Lwt.t
 
 (** Transform SSE events into SDK stream parts.
-    Handles reasoning deltas and extended usage metrics.
+    Handles reasoning deltas and extended usage metrics. The [Finish] part
+    carries the {!Convert_usage.Openrouter_usage} metadata of the last usage
+    chunk, cost included, and the serving provider.
 
     @param abort_signal The call's signal. Once it has fired, an abort or
       cancel ends the parts without an [Error] part, as

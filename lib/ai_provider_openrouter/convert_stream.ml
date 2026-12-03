@@ -206,12 +206,22 @@ let transform ?abort_signal events ~warnings =
         | None -> empty_usage
       in
       let final_reason = apply_finish_overrides reason in
+      (* The same metadata as [Convert_response.parse_response] gives. *)
       let provider_metadata =
-        Option.map
-          (fun provider ->
-            Ai_provider.Provider_options.set Convert_response.Openrouter_provider provider
-              Ai_provider.Provider_options.empty)
-          !serving_provider
+        match !last_usage, !serving_provider with
+        | None, None -> None
+        | usage, provider ->
+          let metadata =
+            match usage with
+            | Some u ->
+              Ai_provider.Provider_options.set Convert_usage.Openrouter_usage (Convert_usage.to_metadata u)
+                Ai_provider.Provider_options.empty
+            | None -> Ai_provider.Provider_options.empty
+          in
+          Some
+            (match provider with
+            | Some p -> Ai_provider.Provider_options.set Convert_response.Openrouter_provider p metadata
+            | None -> metadata)
       in
       push (Some (Ai_provider.Stream_part.Finish { finish_reason = final_reason; usage; provider_metadata }));
       finished := true
