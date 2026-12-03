@@ -32,9 +32,9 @@ type openrouter_usage_metadata = {
   is_byok : bool option;
     (** [Some true] when the request used the caller's own provider key
         (BYOK): [cost] is then only OpenRouter's fee, and
-        [upstream_inference_cost] is what the provider charged. Otherwise
-        both hold the total charge. [None] when the response does not
-        say. *)
+        [upstream_inference_cost] is what the provider charged. [Some false]
+        when it did not: [cost] is then the total charge. [None] when the
+        response does not say. *)
 }
 
 type _ Ai_provider.Provider_options.key += Openrouter_usage : openrouter_usage_metadata Ai_provider.Provider_options.key

@@ -24,7 +24,7 @@ All notable changes to this project will be documented in this file.
 - `Convert_usage` reads OpenRouter's `is_byok` usage field into
   `openrouter_usage_metadata.is_byok`. With BYOK, `cost` is only OpenRouter's
   fee and `upstream_inference_cost` is the provider's charge. Without BYOK,
-  both hold the total charge. The field is `None` when the response does not
+  `cost` is the total charge. The field is `None` when the response does not
   send it.
 
 ## 0.9 — 2026-11-04

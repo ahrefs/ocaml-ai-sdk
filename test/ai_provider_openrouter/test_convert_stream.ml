@@ -44,9 +44,12 @@ let test_usage_after_finish_reason () =
       ]
   in
   match List.rev (collect_stream (Ai_provider_openrouter.Convert_stream.transform events ~warnings:[])) with
-  | Finish { usage; _ } :: Text { text = "OK" } :: _ ->
-    (check (pair int int)) "usage" (10, 2) (usage.input_tokens, usage.output_tokens)
-  | _ -> fail "expected Text \"OK\" then Finish, with no empty Text"
+  | Finish { usage; provider_metadata = Some metadata; _ } :: Text { text = "OK" } :: _ ->
+    (check (pair int int)) "usage" (10, 2) (usage.input_tokens, usage.output_tokens);
+    (check bool) "usage metadata without a serving provider" true
+      (Option.is_some
+         (Ai_provider.Provider_options.find Ai_provider_openrouter.Convert_usage.Openrouter_usage metadata))
+  | _ -> fail "expected Text \"OK\" then Finish with usage metadata, with no empty Text"
 
 (* The Finish part carries the cost of the last usage chunk, as the
    non-streaming response does. The usage is the one OpenRouter sent for a

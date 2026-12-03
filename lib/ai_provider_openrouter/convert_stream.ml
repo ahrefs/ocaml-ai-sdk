@@ -209,7 +209,7 @@ let transform ?abort_signal events ~warnings =
       let provider_metadata =
         match !last_usage, !serving_provider with
         | None, None -> None
-        | usage, provider -> Some (Convert_response.usage_and_provider_metadata ~usage ~provider)
+        | chunk_usage, provider -> Some (Convert_response.usage_and_provider_metadata ~usage:chunk_usage ~provider)
       in
       push (Some (Ai_provider.Stream_part.Finish { finish_reason = final_reason; usage; provider_metadata }));
       finished := true
